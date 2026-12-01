@@ -17,7 +17,7 @@ on:
         default: "true"
       runner:
         description: GitHub runner label (macos-15, macos-15-intel, macos-26)
-        default: "macos-15"
+        default: "macos-15-intel"
   # no push trigger: every run is started by hand (private-repo macOS minutes are limited)
 
 concurrency:
@@ -37,7 +37,7 @@ jobs:
     # macos-14 configs are rejected outright). It ships Xcode 26 only, whose iig emits
     # IORPC.kernelContent; xnu/patches/0333-iokitcpp-kernel-content.patch adds that member
     # under #ifdef KERNEL so the DriverKit sources still compile on 8796.
-    runs-on: ${{ inputs.runner || 'macos-15' }}
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
