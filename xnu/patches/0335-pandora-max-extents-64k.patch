@@ -1,0 +1,33 @@
+diff --git a/bsd/dev/sweet_ufs.c b/bsd/dev/sweet_ufs.c
+--- a/bsd/dev/sweet_ufs.c
++++ b/bsd/dev/sweet_ufs.c
+@@ -144,13 +144,13 @@
+ /* 17 Pro: a 16 GiB pinned file on a phone in use spans ~4500 f2fs sections (2 MiB
+  * each, not adjacent). fx_ext is in file order (the loader requires it); fx_by_part
+  * indexes it in partition order, so both lookups are binary searches. */
+-#define FX_MAX_EXTENTS 16384
++#define FX_MAX_EXTENTS 65536
+ #else
+ #define FX_MAX_EXTENTS 512
+ #endif
+ static struct { uint64_t file, part, count; } fx_ext[FX_MAX_EXTENTS];
+ #if defined(PANDORA)
+-static uint16_t fx_by_part[FX_MAX_EXTENTS];
++static uint32_t fx_by_part[FX_MAX_EXTENTS];
+ #endif
+ static unsigned fx_next;
+ static bool fx_root;                    /* extent table loaded and validated */
+@@ -285,11 +285,11 @@
+ #if defined(PANDORA)
+ 	/* Partition-order index (Shell sort), then no two neighbours may overlap. */
+ 	for (unsigned i = 0; i < fx_next; i++) {
+-		fx_by_part[i] = (uint16_t)i;
++		fx_by_part[i] = (uint32_t)i;
+ 	}
+ 	for (unsigned gap = fx_next / 2; gap > 0; gap /= 2) {
+ 		for (unsigned i = gap; i < fx_next; i++) {
+-			uint16_t v = fx_by_part[i];
++			uint32_t v = fx_by_part[i];
+ 			unsigned j = i;
+ 			while (j >= gap && fx_ext[fx_by_part[j - gap]].part > fx_ext[v].part) {
+ 				fx_by_part[j] = fx_by_part[j - gap];

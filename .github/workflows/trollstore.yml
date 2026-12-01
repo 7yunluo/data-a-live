@@ -1,0 +1,34 @@
+name: trollstore
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          XC=$(ls -d /Applications/Xcode_*.app | sort -V | head -1)
+          echo "DEVELOPER_DIR=$XC/Contents/Developer" >> "$GITHUB_ENV"
+          sudo xcode-select -s "$XC"
+          xcodebuild -version
+
+      - name: Build TrollStore (arm64 / iOS 16.0)
+        run: |
+          bash tools/trollstore/build_pandora.sh out-trollstore
+          cd out-trollstore
+          tar czf trollstore-pandora-ios16.tar.gz TrollStore.app trollstorehelper
+          shasum -a 256 trollstore-pandora-ios16.tar.gz TrollStore.app/TrollStore trollstorehelper > SHA256SUMS
+          cat SHA256SUMS
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trollstore-pandora-ios16
+          path: |
+            out-trollstore/trollstore-pandora-ios16.tar.gz
+            out-trollstore/SHA256SUMS
+          retention-days: 30

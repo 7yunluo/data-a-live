@@ -1,0 +1,58 @@
+diff --git a/bsd/kern/kern_trustcache.c b/bsd/kern/kern_trustcache.c
+--- a/bsd/kern/kern_trustcache.c
++++ b/bsd/kern/kern_trustcache.c
+@@ -406,6 +406,30 @@
+ #endif /* XNU_HAS_LEGACY_TRUST_CACHE_LOADING */
+ }
+ 
++#if defined(PANDORA)
++/*
++ * PANDORA (0334): boot-arg pandora_trust_all=1 treats any valid ad-hoc SHA-256
++ * code signature as present in a static trust cache when not already listed in
++ * Apple's static/cryptex trust caches. Apple's prelinked AMFI + CoreEntitlements
++ * still validates the CodeDirectory, page hashes and XML+DER entitlements.
++ */
++static struct {
++	TrustCacheModule1_t hdr;
++	TrustCacheEntry1_t entry;
++} __attribute__((packed)) pandora_wildcard_mod = {
++	.hdr = { .version = kTCVersion1, .numEntries = 1 },
++	.entry = { .hashType = 2 /* CS_HASHTYPE_SHA256 */, .flags = 0 },
++};
++static const TrustCache_t pandora_wildcard_tc = {
++	.next = NULL,
++	.prev = NULL,
++	.type = kTCTypeStatic,
++	.moduleSize = sizeof(pandora_wildcard_mod),
++	.module = (const TrustCacheModuleBase_t *)&pandora_wildcard_mod.hdr,
++};
++static int pandora_trust_all_state = 0; /* 0 = unread, 1 = off, 2 = on */
++#endif
++
+ static kern_return_t
+ xnu_query_trust_cache(
+ 	TCQueryType_t query_type,
+@@ -435,6 +459,23 @@
+ 	if (tc_ret.error == kTCReturnSuccess) {
+ 		ret = KERN_SUCCESS;
+ 	} else if (tc_ret.error == kTCReturnNotFound) {
++#if defined(PANDORA)
++		if (pandora_trust_all_state == 0) {
++			uint32_t v = 0;
++			pandora_trust_all_state = (PE_parse_boot_argn("pandora_trust_all", &v, sizeof(v)) && v) ? 2 : 1;
++			if (pandora_trust_all_state == 2) {
++				printf("PANDORA AMFI: pandora_trust_all=1 active (wildcard SHA-256 static trust cache)\n");
++			}
++		}
++		if (pandora_trust_all_state == 2 &&
++		    (query_type == kTCQueryTypeAll || query_type == kTCQueryTypeStatic)) {
++			if (query_token != NULL) {
++				query_token->trustCache = &pandora_wildcard_tc;
++				query_token->trustCacheEntry = &pandora_wildcard_mod.entry;
++			}
++			return KERN_SUCCESS;
++		}
++#endif
+ 		ret = KERN_NOT_FOUND;
+ 	} else {
+ 		ret = KERN_FAILURE;
